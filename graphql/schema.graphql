@@ -1,0 +1,43 @@
+"Data i czas w formacie ISO-8601."
+scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
+
+type Query {
+    "Lista przychodzących maili (metadane, bez treści). Wspiera wyszukiwanie i paginację."
+    emails(
+        "Pełnotekstowe wyszukiwanie po temacie, nadawcy i treści (Postgres)."
+        search: String @scope(name: "search")
+        orderBy: _ @orderBy(columns: ["received_at", "id"])
+    ): [Email!]! @paginate(defaultCount: 25, scopes: ["latestReceived"])
+
+    "Pojedynczy mail po ID."
+    email(id: ID! @eq): Email @find
+}
+
+type Email {
+    id: ID!
+    from: String! @rename(attribute: "from_address")
+    to: [String!]! @rename(attribute: "to_addresses")
+    subject: String
+    receivedAt: DateTime! @rename(attribute: "received_at")
+
+    "Status dociągnięcia treści: pending | fetching | fetched | failed."
+    fetchStatus: String! @rename(attribute: "fetch_status")
+
+    "Treść tekstowa — dociągana leniwie z Resenda przy pierwszym dostępie."
+    textBody: String @field(resolver: "App\\GraphQL\\Resolvers\\EmailContent@text")
+
+    "Treść HTML — dociągana leniwie z Resenda przy pierwszym dostępie."
+    htmlBody: String @field(resolver: "App\\GraphQL\\Resolvers\\EmailContent@html")
+
+    attachments: [Attachment!]! @hasMany
+}
+
+type Attachment {
+    id: ID!
+    filename: String!
+    contentType: String @rename(attribute: "content_type")
+    size: Int
+
+    "URL do pobrania załącznika przez nasze API (proxy do Resenda)."
+    downloadUrl: String @field(resolver: "App\\GraphQL\\Resolvers\\AttachmentUrl@url")
+}
