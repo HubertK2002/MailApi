@@ -63,4 +63,33 @@ class Email extends Model
 
         return $query->whereRaw("search_vector @@ websearch_to_tsquery('simple', ?)", [$term]);
     }
+
+    /**
+     * Maile zaadresowane na konkretny adres odbiorcy (zakładka jednego adresu).
+     * jsonb_exists = funkcyjna forma operatora `?` (unika kolizji z placeholderem PDO).
+     */
+    public function scopeRecipient(Builder $query, ?string $address): Builder
+    {
+        if (blank($address)) {
+            return $query;
+        }
+
+        return $query->whereRaw('jsonb_exists(to_addresses, ?)', [$address]);
+    }
+
+    /**
+     * Maile NIE zaadresowane na żaden z podanych adresów (zakładka „Pozostałe").
+     */
+    public function scopeRecipientNotIn(Builder $query, ?array $addresses): Builder
+    {
+        $addresses = array_values(array_filter($addresses ?? []));
+
+        if (empty($addresses)) {
+            return $query;
+        }
+
+        $placeholders = implode(',', array_fill(0, count($addresses), '?'));
+
+        return $query->whereRaw("NOT jsonb_exists_any(to_addresses, ARRAY[$placeholders]::text[])", $addresses);
+    }
 }

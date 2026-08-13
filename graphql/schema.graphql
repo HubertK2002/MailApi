@@ -2,15 +2,51 @@
 scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
 
 type Query {
-    "Lista przychodzących maili (metadane, bez treści). Wspiera wyszukiwanie i paginację."
+    "Lista przychodzących maili (metadane, bez treści). Wymaga zalogowania."
     emails(
         "Pełnotekstowe wyszukiwanie po temacie, nadawcy i treści (Postgres)."
         search: String @scope(name: "search")
+        "Filtr: maile na konkretny adres odbiorcy (zakładka jednego adresu)."
+        recipient: String @scope(name: "recipient")
+        "Filtr: maile NIE na żaden z podanych adresow (zakladka Pozostale)."
+        recipientNotIn: [String!] @scope(name: "recipientNotIn")
         orderBy: _ @orderBy(columns: ["received_at", "id"])
-    ): [Email!]! @paginate(defaultCount: 25, scopes: ["latestReceived"])
+    ): [Email!]! @paginate(defaultCount: 25, scopes: ["latestReceived"]) @guard(with: ["sanctum"])
 
-    "Pojedynczy mail po ID."
-    email(id: ID! @eq): Email @find
+    "Pojedynczy mail po ID. Wymaga zalogowania."
+    email(id: ID! @eq): Email @find @guard(with: ["sanctum"])
+
+    "Skonfigurowane skrzynki (zakładki adresów)."
+    mailboxes: [Mailbox!]!
+        @field(resolver: "App\\GraphQL\\Resolvers\\Mailboxes@list")
+        @guard(with: ["sanctum"])
+}
+
+"Adres odbiorczy pokazywany jako zakładka."
+type Mailbox {
+    label: String!
+    address: String!
+}
+
+type Mutation {
+    "Logowanie hasłem. Zwraca token przy powodzeniu; po zbyt wielu próbach blokuje konto."
+    login(email: String!, password: String!): AuthResult!
+        @field(resolver: "App\\GraphQL\\Resolvers\\AuthMutations@login")
+
+    "Odblokowanie konta kodem wysłanym na email zapasowy."
+    unlock(email: String!, code: String!): AuthResult!
+        @field(resolver: "App\\GraphQL\\Resolvers\\AuthMutations@unlock")
+}
+
+"Wynik operacji uwierzytelniania."
+type AuthResult {
+    "ok | invalid | locked | unlocked"
+    status: String!
+    "Token dostępu (Bearer) — tylko przy status = ok."
+    token: String
+    message: String
+    "Do kiedy konto zablokowane (przy status = locked)."
+    lockedUntil: DateTime
 }
 
 type Email {

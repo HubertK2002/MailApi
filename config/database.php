@@ -97,6 +97,10 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Sesja Postgresa w UTC — bez tego timestamptz zapisywane bez offsetu
+            // są interpretowane w lokalnej strefie serwera i przesuwają instant
+            // (przez co np. porównania locked_until/isFuture() dawały zły wynik).
+            'timezone' => 'UTC',
         ],
 
         'sqlsrv' => [
