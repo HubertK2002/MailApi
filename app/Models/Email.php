@@ -4,11 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Email extends Model
 {
     protected $fillable = [
+        'user_id',
+        'direction',
         'resend_email_id',
         'from_address',
         'to_addresses',
@@ -34,6 +37,40 @@ class Email extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(Attachment::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Filtr kierunku: inbound (odebrane) / outbound (wysłane).
+     */
+    public function scopeDirection(Builder $query, ?string $direction): Builder
+    {
+        if (blank($direction)) {
+            return $query;
+        }
+
+        return $query->where('direction', $direction);
+    }
+
+    /**
+     * Ogranicza widoczność maili: konto demo widzi tylko swoje; admin widzi
+     * wszystko (w prywatnej instancji nie ma kont demo).
+     */
+    public function scopeVisible(Builder $query): Builder
+    {
+        $user = auth()->user();
+
+        if ($user && $user->isDemo()) {
+            return $query->where('user_id', $user->id);
+        }
+
+        // Admin: główna skrzynka pokazuje tylko pocztę instancji (maile kont demo
+        // mają user_id i są tu ukryte — admin ogląda je w osobnym panelu).
+        return $query->whereNull('user_id');
     }
 
     /**

@@ -10,16 +10,65 @@ type Query {
         recipient: String @scope(name: "recipient")
         "Filtr: maile NIE na żaden z podanych adresow (zakladka Pozostale)."
         recipientNotIn: [String!] @scope(name: "recipientNotIn")
+        "Filtr kierunku: inbound (odebrane) / outbound (wyslane)."
+        direction: String @scope(name: "direction")
         orderBy: _ @orderBy(columns: ["received_at", "id"])
-    ): [Email!]! @paginate(defaultCount: 25, scopes: ["latestReceived"]) @guard(with: ["sanctum"])
+    ): [Email!]! @paginate(defaultCount: 25, scopes: ["latestReceived", "visible"]) @guard(with: ["sanctum"])
 
-    "Pojedynczy mail po ID. Wymaga zalogowania."
-    email(id: ID! @eq): Email @find @guard(with: ["sanctum"])
+    "Pojedynczy mail po ID (z uwzględnieniem widoczności konta). Wymaga zalogowania."
+    email(id: ID!): Email
+        @field(resolver: "App\\GraphQL\\Resolvers\\EmailQueries@single")
+        @guard(with: ["sanctum"])
 
     "Skonfigurowane skrzynki (zakładki adresów)."
     mailboxes: [Mailbox!]!
         @field(resolver: "App\\GraphQL\\Resolvers\\Mailboxes@list")
         @guard(with: ["sanctum"])
+
+    "Informacja o instancji (tryb: private/demo). Nie wymaga logowania."
+    instance: InstanceInfo! @field(resolver: "App\\GraphQL\\Resolvers\\Meta@instance")
+
+    "Dane zalogowanego konta."
+    me: Account @field(resolver: "App\\GraphQL\\Resolvers\\Meta@me") @guard(with: ["sanctum"])
+
+    "Lista kont demo (tylko administrator)."
+    demoAccounts: [DemoAccount!]!
+        @field(resolver: "App\\GraphQL\\Resolvers\\AdminQueries@demoAccounts")
+        @guard(with: ["sanctum"])
+
+    "Maile konkretnego konta demo (tylko administrator)."
+    demoAccountEmails(userId: ID!): [Email!]!
+        @field(resolver: "App\\GraphQL\\Resolvers\\AdminQueries@demoAccountEmails")
+        @guard(with: ["sanctum"])
+}
+
+"Informacja o instancji."
+type InstanceInfo {
+    "private | demo"
+    mode: String!
+    "Domena adresów demo (tylko w trybie demo)."
+    demoDomain: String
+    "Prefiks adresów demo, np. demo- (tylko w trybie demo)."
+    demoPrefix: String
+}
+
+"Konto demo widziane przez admina."
+type DemoAccount {
+    id: ID!
+    address: String! @rename(attribute: "demo_address")
+    createdAt: DateTime! @rename(attribute: "created_at")
+    expiresAt: DateTime @rename(attribute: "expires_at")
+    emailsCount: Int! @rename(attribute: "emails_count")
+}
+
+"Zalogowane konto."
+type Account {
+    name: String
+    email: String
+    "admin | demo"
+    type: String!
+    demoAddress: String @rename(attribute: "demo_address")
+    expiresAt: DateTime @rename(attribute: "expires_at")
 }
 
 "Adres odbiorczy pokazywany jako zakładka."
@@ -36,6 +85,23 @@ type Mutation {
     "Odblokowanie konta kodem wysłanym na email zapasowy."
     unlock(email: String!, code: String!): AuthResult!
         @field(resolver: "App\\GraphQL\\Resolvers\\AuthMutations@unlock")
+
+    "Rejestracja efemerycznego konta demo tokenem dostępu (tylko instancja demo)."
+    registerDemo(accessToken: String!, name: String!, password: String!): AuthResult!
+        @field(resolver: "App\\GraphQL\\Resolvers\\DemoMutations@register")
+
+    "Wysyła maila przez Resend i zapisuje do Wysłanych."
+    sendEmail(from: String, to: [String!]!, subject: String!, body: String!): SendResult!
+        @field(resolver: "App\\GraphQL\\Resolvers\\SendEmailMutation@send")
+        @guard(with: ["sanctum"])
+}
+
+"Wynik wysyłki maila."
+type SendResult {
+    "ok | error"
+    status: String!
+    message: String
+    email: Email
 }
 
 "Wynik operacji uwierzytelniania."
@@ -55,6 +121,9 @@ type Email {
     to: [String!]! @rename(attribute: "to_addresses")
     subject: String
     receivedAt: DateTime! @rename(attribute: "received_at")
+
+    "inbound (odebrane) | outbound (wysłane)"
+    direction: String!
 
     "Status dociągnięcia treści: pending | fetching | fetched | failed."
     fetchStatus: String! @rename(attribute: "fetch_status")

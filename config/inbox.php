@@ -4,6 +4,33 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Tryb instancji
+    |--------------------------------------------------------------------------
+    | private = prywatna skrzynka (jeden admin, zakładki adresów)
+    | demo    = instancja dla osób zewnętrznych (rejestracja tokenem, konta 7 dni)
+    */
+    'mode' => env('APP_MODE', 'private'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Instancja demo
+    |--------------------------------------------------------------------------
+    */
+    'demo' => [
+        // Adresy kont demo na wspólnej domenie: <prefix><nazwa>@<domain>
+        // (np. demo-jan@hkwiecien.pl) — nie wymaga osobnej domeny w Resend.
+        'domain' => env('DEMO_DOMAIN', 'hkwiecien.pl'),
+        'address_prefix' => env('DEMO_ADDRESS_PREFIX', 'demo-'),
+        // Po ilu dniach konto demo (z danymi) jest kasowane.
+        'account_ttl_days' => (int) env('DEMO_ACCOUNT_TTL_DAYS', 7),
+        // Ile dni ważny jest token dostępu (invite) dla rekrutera.
+        'token_ttl_days' => (int) env('DEMO_TOKEN_TTL_DAYS', 30),
+        // Domyślny limit kont na token.
+        'default_max_accounts' => (int) env('DEMO_DEFAULT_MAX_ACCOUNTS', 3),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Konto administratora (instancja prywatna)
     |--------------------------------------------------------------------------
     | Seeder tworzy/aktualizuje to konto z poniższych wartości.

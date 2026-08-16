@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\FetchInboundEmail;
 use App\Models\Email;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -63,6 +64,7 @@ class ResendWebhookController extends Controller
         $email = Email::updateOrCreate(
             ['resend_email_id' => $data['email_id']],
             [
+                'user_id' => $this->resolveOwnerId($data),
                 'from_address' => $data['from'] ?? '',
                 'to_addresses' => $data['to'] ?? [],
                 'subject' => $data['subject'] ?? null,
@@ -87,5 +89,22 @@ class ResendWebhookController extends Controller
         if ($email->fetch_status !== 'fetched') {
             FetchInboundEmail::dispatch($email->id);
         }
+    }
+
+    /**
+     * Ustala właściciela maila po adresie odbiorcy: jeśli trafił na adres konta
+     * demo — przypisujemy go temu kontu; w przeciwnym razie NULL (skrzynka admina).
+     */
+    private function resolveOwnerId(array $data): ?int
+    {
+        $recipients = array_merge($data['to'] ?? [], $data['received_for'] ?? []);
+
+        if (empty($recipients)) {
+            return null;
+        }
+
+        return User::where('type', 'demo')
+            ->whereIn('demo_address', $recipients)
+            ->value('id');
     }
 }

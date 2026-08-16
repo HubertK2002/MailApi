@@ -22,6 +22,11 @@ class AuthMutations
             return $this->result('invalid', 'Nieprawidłowy email lub hasło.');
         }
 
+        // Wygasłe konto demo — logowanie niemożliwe (dane wkrótce zostaną skasowane).
+        if ($user->isDemo() && $user->expires_at !== null && $user->expires_at->isPast()) {
+            return $this->result('invalid', 'Konto demo wygasło.');
+        }
+
         // Jeśli blokada właśnie wygasła — reset licznika, zanim zaczniemy.
         if ($user->locked_until !== null && $user->locked_until->isPast()) {
             $user->forceFill([
