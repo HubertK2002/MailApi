@@ -4,19 +4,15 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Tryb instancji
+    | Konta demo
     |--------------------------------------------------------------------------
-    | private = prywatna skrzynka (jeden admin, zakładki adresów)
-    | demo    = instancja dla osób zewnętrznych (rejestracja tokenem, konta 7 dni)
-    */
-    'mode' => env('APP_MODE', 'private'),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Instancja demo
-    |--------------------------------------------------------------------------
+    | Jedna instancja obsługuje i admina, i konta demo — widok (admin vs demo)
+    | zależy od typu ZALOGOWANEGO konta, nie od osobnego trybu instancji.
     */
     'demo' => [
+        // Czy w ogóle można zakładać konta demo (rejestracja tokenem). Widok
+        // (admin vs demo) zależy od typu zalogowanego konta, nie od instancji.
+        'registration_enabled' => (bool) env('DEMO_REGISTRATION_ENABLED', true),
         // Adresy kont demo na wspólnej domenie: <prefix><nazwa>@<domain>
         // (np. demo-jan@hkwiecien.pl) — nie wymaga osobnej domeny w Resend.
         'domain' => env('DEMO_DOMAIN', 'hkwiecien.pl'),
@@ -27,6 +23,14 @@ return [
         'token_ttl_days' => (int) env('DEMO_TOKEN_TTL_DAYS', 30),
         // Domyślny limit kont na token.
         'default_max_accounts' => (int) env('DEMO_DEFAULT_MAX_ACCOUNTS', 3),
+        // Nazwa nadawcy doklejana do maili wysyłanych z kont demo (widoczna od razu
+        // w skrzynce odbiorcy, przed otwarciem).
+        'sender_name' => env('DEMO_SENDER_NAME', 'Poczta demonstracyjna'),
+        // Adres do zgłaszania nadużyć (token :contact w banerze).
+        'report_contact' => env('DEMO_REPORT_CONTACT', 'zgloszenia@hkwiecien.pl'),
+        // Baner dopisywany na górze treści maili z kont demo. Token :contact zostaje
+        // podmieniony na report_contact.
+        'send_notice' => env('DEMO_SEND_NOTICE', 'Ta wiadomość pochodzi z aplikacji demonstracyjnej klienta pocztowego, udostępnionej wybranym osobom w celu prezentacji jej działania — wysyłania i odbierania poczty na własną skrzynkę prywatną lub firmową, jako poświadczenie umiejętności i funkcjonowania aplikacji. Jeśli nie jesteś nadawcą tej wiadomości i otrzymałeś ją niespodziewanie, zignoruj ją. Nadużycia możesz zgłosić pod adresem: :contact'),
     ],
 
     /*

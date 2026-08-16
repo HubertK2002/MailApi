@@ -13,8 +13,8 @@ class DemoMutations
      */
     public function register(mixed $root, array $args): array
     {
-        if (config('inbox.mode') !== 'demo') {
-            return $this->result('invalid', 'Rejestracja dostępna tylko w instancji demo.');
+        if (! config('inbox.demo.registration_enabled')) {
+            return $this->result('invalid', 'Zakładanie kont demo jest wyłączone.');
         }
 
         $token = AccessToken::where('token', AccessToken::hashToken($args['accessToken']))->first();

@@ -14,12 +14,10 @@ class Meta
      */
     public function instance(): array
     {
-        $isDemo = config('inbox.mode') === 'demo';
-
         return [
-            'mode' => config('inbox.mode'),
-            'demoDomain' => $isDemo ? config('inbox.demo.domain') : null,
-            'demoPrefix' => $isDemo ? config('inbox.demo.address_prefix') : null,
+            'demoRegistrationEnabled' => (bool) config('inbox.demo.registration_enabled'),
+            'demoDomain' => config('inbox.demo.domain'),
+            'demoPrefix' => config('inbox.demo.address_prefix'),
         ];
     }
 

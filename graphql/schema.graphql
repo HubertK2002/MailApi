@@ -40,15 +40,31 @@ type Query {
     demoAccountEmails(userId: ID!): [Email!]!
         @field(resolver: "App\\GraphQL\\Resolvers\\AdminQueries@demoAccountEmails")
         @guard(with: ["sanctum"])
+
+    "Zgłoszenia nadużyć (tylko administrator)."
+    abuseReports: [AbuseReport!]!
+        @field(resolver: "App\\GraphQL\\Resolvers\\AdminQueries@abuseReports")
+        @guard(with: ["sanctum"])
 }
 
-"Informacja o instancji."
+"Zgłoszenie nadużycia."
+type AbuseReport {
+    id: ID!
+    reason: String!
+    details: String
+    reportedEmailId: String @rename(attribute: "reported_email_id")
+    reporterContact: String @rename(attribute: "reporter_contact")
+    resolved: Boolean!
+    createdAt: DateTime! @rename(attribute: "created_at")
+}
+
+"Informacja o instancji (jedna instancja obsługuje admina i konta demo)."
 type InstanceInfo {
-    "private | demo"
-    mode: String!
-    "Domena adresów demo (tylko w trybie demo)."
+    "Czy można zakładać konta demo (rejestracja tokenem)."
+    demoRegistrationEnabled: Boolean!
+    "Domena adresów demo."
     demoDomain: String
-    "Prefiks adresów demo, np. demo- (tylko w trybie demo)."
+    "Prefiks adresów demo, np. demo-."
     demoPrefix: String
 }
 

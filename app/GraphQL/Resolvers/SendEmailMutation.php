@@ -29,12 +29,29 @@ class SendEmailMutation
             return $this->result('error', 'Podaj co najmniej jednego odbiorcę.');
         }
 
+        $isDemo = $user->isDemo();
+
+        // Konta demo: baner w treści + nazwa nadawcy „Konto testowe (demo)" —
+        // żeby odbiorca od razu (przed otwarciem) wiedział, że to skrzynka testowa
+        // i nie kojarzył treści z właścicielem domeny.
+        $body = $args['body'];
+        $fromField = $from;
+        if ($isDemo) {
+            $notice = str_replace(
+                ':contact',
+                (string) config('inbox.demo.report_contact'),
+                config('inbox.demo.send_notice'),
+            );
+            $body = $notice."\n\n———\n\n".$body;
+            $fromField = config('inbox.demo.sender_name').' <'.$from.'>';
+        }
+
         try {
             $sent = $this->resend->emails->send([
-                'from' => $from,
+                'from' => $fromField,
                 'to' => $to,
                 'subject' => $args['subject'],
-                'text' => $args['body'],
+                'text' => $body,
             ]);
         } catch (Throwable $e) {
             Log::warning('Wysyłka maila nieudana', ['error' => $e->getMessage()]);
@@ -43,13 +60,13 @@ class SendEmailMutation
         }
 
         $email = Email::create([
-            'user_id' => $user->isDemo() ? $user->id : null,
+            'user_id' => $isDemo ? $user->id : null,
             'direction' => 'outbound',
             'resend_email_id' => $sent->id,
             'from_address' => $from,
             'to_addresses' => $to,
             'subject' => $args['subject'],
-            'text_body' => $args['body'],
+            'text_body' => $body,
             'received_at' => now(),
             'fetched_at' => now(),
             'fetch_status' => 'fetched',

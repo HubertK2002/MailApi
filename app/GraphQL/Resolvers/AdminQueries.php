@@ -2,6 +2,7 @@
 
 namespace App\GraphQL\Resolvers;
 
+use App\Models\AbuseReport;
 use App\Models\Email;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -9,6 +10,16 @@ use Illuminate\Database\Eloquent\Collection;
 
 class AdminQueries
 {
+    /**
+     * Zgłoszenia nadużyć (dla panelu admina). Tylko dla admina.
+     */
+    public function abuseReports(): Collection
+    {
+        $this->ensureAdmin();
+
+        return AbuseReport::orderByDesc('created_at')->get();
+    }
+
     /**
      * Lista kont demo (dla panelu admina). Tylko dla admina.
      */
