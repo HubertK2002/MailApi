@@ -5,7 +5,8 @@ namespace App\GraphQL\Resolvers;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\RateLimiter;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthMutations
 {
@@ -15,6 +16,14 @@ class AuthMutations
      */
     public function login(mixed $root, array $args): array
     {
+        // Throttle per IP — dodatkowa ochrona ponad blokadę konta (anty brute-force).
+        $throttleKey = 'login:'.request()->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+            return $this->result('invalid', 'Zbyt wiele prób. Spróbuj ponownie za '
+                .RateLimiter::availableIn($throttleKey).' s.');
+        }
+        RateLimiter::hit($throttleKey, 60);
+
         $user = User::where('email', $args['email'])->first();
 
         // Nie zdradzamy, czy email istnieje — ta sama odpowiedź co przy złym haśle.
@@ -40,6 +49,8 @@ class AuthMutations
         }
 
         if (Hash::check($args['password'], $user->password)) {
+            RateLimiter::clear($throttleKey);
+
             $user->forceFill([
                 'failed_login_attempts' => 0,
                 'locked_until' => null,
@@ -75,6 +86,14 @@ class AuthMutations
      */
     public function unlock(mixed $root, array $args): array
     {
+        // Ostry throttle — kod to tylko 6 cyfr, więc chronimy przed zgadywaniem.
+        $throttleKey = 'unlock:'.request()->ip().':'.$args['email'];
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            return $this->result('invalid', 'Zbyt wiele prób. Spróbuj ponownie za '
+                .RateLimiter::availableIn($throttleKey).' s.');
+        }
+        RateLimiter::hit($throttleKey, 900); // 5 prób / 15 min
+
         $user = User::where('email', $args['email'])->first();
 
         if (! $user || ! $user->unlock_code || ! $user->unlock_code_expires_at
@@ -86,6 +105,8 @@ class AuthMutations
             return $this->result('invalid', 'Kod nieprawidłowy.');
         }
 
+        RateLimiter::clear($throttleKey);
+
         $user->forceFill([
             'failed_login_attempts' => 0,
             'locked_until' => null,
@@ -94,6 +115,20 @@ class AuthMutations
         ])->save();
 
         return $this->result('unlocked', 'Konto odblokowane. Możesz się zalogować.');
+    }
+
+    /**
+     * Wylogowanie — unieważnia bieżący token dostępu (Sanctum) po stronie serwera.
+     */
+    public function logout(mixed $root, array $args): bool
+    {
+        $token = auth()->user()?->currentAccessToken();
+
+        if ($token instanceof PersonalAccessToken) {
+            $token->delete();
+        }
+
+        return true;
     }
 
     private function lockAndSendCode(User $user, int $attempts): void

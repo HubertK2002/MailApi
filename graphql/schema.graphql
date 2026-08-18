@@ -13,7 +13,7 @@ type Query {
         "Filtr kierunku: inbound (odebrane) / outbound (wyslane)."
         direction: String @scope(name: "direction")
         orderBy: _ @orderBy(columns: ["received_at", "id"])
-    ): [Email!]! @paginate(defaultCount: 25, scopes: ["latestReceived", "visible"]) @guard(with: ["sanctum"])
+    ): [Email!]! @paginate(defaultCount: 25, maxCount: 100, scopes: ["latestReceived", "visible"]) @guard(with: ["sanctum"])
 
     "Pojedynczy mail po ID (z uwzględnieniem widoczności konta). Wymaga zalogowania."
     email(id: ID!): Email
@@ -101,6 +101,9 @@ type Mutation {
     "Odblokowanie konta kodem wysłanym na email zapasowy."
     unlock(email: String!, code: String!): AuthResult!
         @field(resolver: "App\\GraphQL\\Resolvers\\AuthMutations@unlock")
+
+    "Wylogowanie — unieważnia bieżący token dostępu."
+    logout: Boolean! @field(resolver: "App\\GraphQL\\Resolvers\\AuthMutations@logout") @guard(with: ["sanctum"])
 
     "Rejestracja efemerycznego konta demo tokenem dostępu (tylko instancja demo)."
     registerDemo(accessToken: String!, name: String!, password: String!): AuthResult!
