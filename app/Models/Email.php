@@ -98,7 +98,15 @@ class Email extends Model
             return $query;
         }
 
-        return $query->whereRaw("search_vector @@ websearch_to_tsquery('simple', ?)", [$term]);
+        $like = '%'.$term.'%';
+
+        // (full-text po treści)  LUB  (podłańcuch w temacie / nadawcy).
+        // Grupujemy w domknięciu, żeby OR nie „rozlał się" na inne warunki (widoczność, kierunek).
+        return $query->where(function (Builder $q) use ($term, $like) {
+            $q->whereRaw("search_vector @@ websearch_to_tsquery('simple', ?)", [$term])
+                ->orWhere('subject', 'ILIKE', $like)
+                ->orWhere('from_address', 'ILIKE', $like);
+        });
     }
 
     /**

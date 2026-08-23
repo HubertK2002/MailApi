@@ -110,9 +110,23 @@ type Mutation {
         @field(resolver: "App\\GraphQL\\Resolvers\\DemoMutations@register")
 
     "Wysyła maila przez Resend i zapisuje do Wysłanych."
-    sendEmail(from: String, to: [String!]!, subject: String!, body: String!): SendResult!
+    sendEmail(
+        from: String
+        to: [String!]!
+        subject: String!
+        body: String!
+        attachments: [SendAttachment!]
+    ): SendResult!
         @field(resolver: "App\\GraphQL\\Resolvers\\SendEmailMutation@send")
         @guard(with: ["sanctum"])
+}
+
+"Załącznik do wysłania (zawartość zakodowana base64)."
+input SendAttachment {
+    filename: String!
+    "Zawartość pliku w base64 (bez prefiksu data:)."
+    content: String!
+    contentType: String
 }
 
 "Wynik wysyłki maila."

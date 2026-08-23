@@ -4,15 +4,20 @@ namespace App\GraphQL\Resolvers;
 
 use App\Models\Email;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Resend\Client as ResendClient;
 use Throwable;
 
 class SendEmailMutation
 {
+    private const MAX_FILE_BYTES = 5 * 1024 * 1024;    // 5 MB / plik
+
+    private const MAX_TOTAL_BYTES = 10 * 1024 * 1024;  // 10 MB łącznie
+
     public function __construct(private readonly ResendClient $resend) {}
 
     /**
-     * Wysyła maila przez Resend i zapisuje go do folderu „Wysłane".
+     * Wysyła maila (z załącznikami) przez Resend i zapisuje go do folderu „Wysłane".
      * Nadawca: konto demo — własny adres; admin — wybrany z dozwolonych.
      */
     public function send(mixed $root, array $args): array
@@ -31,9 +36,8 @@ class SendEmailMutation
 
         $isDemo = $user->isDemo();
 
-        // Konta demo: baner w treści + nazwa nadawcy „Konto testowe (demo)" —
-        // żeby odbiorca od razu (przed otwarciem) wiedział, że to skrzynka testowa
-        // i nie kojarzył treści z właścicielem domeny.
+        // Konta demo: baner w treści + nazwa nadawcy — żeby odbiorca od razu wiedział,
+        // że to skrzynka demonstracyjna i nie kojarzył treści z właścicielem domeny.
         $body = $args['body'];
         $fromField = $from;
         if ($isDemo) {
@@ -46,13 +50,24 @@ class SendEmailMutation
             $fromField = config('inbox.demo.sender_name').' <'.$from.'>';
         }
 
+        // Załączniki: dekodujemy base64, walidujemy rozmiar.
+        [$resendAttachments, $prepared, $error] = $this->prepareAttachments($args['attachments'] ?? []);
+        if ($error !== null) {
+            return $this->result('error', $error);
+        }
+
+        $payload = [
+            'from' => $fromField,
+            'to' => $to,
+            'subject' => $args['subject'],
+            'text' => $body,
+        ];
+        if (! empty($resendAttachments)) {
+            $payload['attachments'] = $resendAttachments;
+        }
+
         try {
-            $sent = $this->resend->emails->send([
-                'from' => $fromField,
-                'to' => $to,
-                'subject' => $args['subject'],
-                'text' => $body,
-            ]);
+            $sent = $this->resend->emails->send($payload);
         } catch (Throwable $e) {
             Log::warning('Wysyłka maila nieudana', ['error' => $e->getMessage()]);
 
@@ -72,11 +87,62 @@ class SendEmailMutation
             'fetch_status' => 'fetched',
         ]);
 
+        // Zapisujemy załączniki na dysk, żeby były widoczne i pobieralne w „Wysłanych".
+        foreach ($prepared as $i => $p) {
+            $path = "attachments/{$email->id}/out-{$i}/".$p['filename'];
+            Storage::disk('local')->put($path, $p['raw']);
+
+            $email->attachments()->create([
+                'filename' => $p['filename'],
+                'content_type' => $p['contentType'],
+                'size' => $p['size'],
+                'storage_path' => $path,
+            ]);
+        }
+
         return [
             'status' => 'ok',
             'message' => 'Wiadomość wysłana.',
             'email' => $email,
         ];
+    }
+
+    /**
+     * Dekoduje i waliduje załączniki. Zwraca [dlaResenda, doZapisu, błąd|null].
+     */
+    private function prepareAttachments(array $attachments): array
+    {
+        $resend = [];
+        $prepared = [];
+        $total = 0;
+
+        foreach ($attachments as $a) {
+            $raw = base64_decode($a['content'] ?? '', true);
+            if ($raw === false) {
+                return [[], [], 'Nieprawidłowy załącznik: '.($a['filename'] ?? '?').'.'];
+            }
+
+            $size = strlen($raw);
+            $total += $size;
+
+            if ($size > self::MAX_FILE_BYTES) {
+                return [[], [], 'Załącznik „'.$a['filename'].'" jest za duży (max 5 MB).'];
+            }
+            if ($total > self::MAX_TOTAL_BYTES) {
+                return [[], [], 'Łączny rozmiar załączników przekracza 10 MB.'];
+            }
+
+            // Resend oczekuje zawartości w base64 (przekazujemy to, co przyszło z klienta).
+            $resend[] = ['filename' => $a['filename'], 'content' => $a['content']];
+            $prepared[] = [
+                'filename' => $a['filename'],
+                'contentType' => $a['contentType'] ?? null,
+                'raw' => $raw,
+                'size' => $size,
+            ];
+        }
+
+        return [$resend, $prepared, null];
     }
 
     /**
