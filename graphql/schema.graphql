@@ -109,6 +109,11 @@ type Mutation {
     registerDemo(accessToken: String!, name: String!, password: String!): AuthResult!
         @field(resolver: "App\\GraphQL\\Resolvers\\DemoMutations@register")
 
+    "Oznacza wiadomość jako przeczytaną."
+    markRead(id: ID!): Boolean!
+        @field(resolver: "App\\GraphQL\\Resolvers\\EmailMutations@markRead")
+        @guard(with: ["sanctum"])
+
     "Wysyła maila przez Resend i zapisuje do Wysłanych."
     sendEmail(
         from: String
@@ -157,6 +162,9 @@ type Email {
 
     "inbound (odebrane) | outbound (wysłane)"
     direction: String!
+
+    "Kiedy przeczytano (null = nieprzeczytany)."
+    readAt: DateTime @rename(attribute: "read_at")
 
     "Status dociągnięcia treści: pending | fetching | fetched | failed."
     fetchStatus: String! @rename(attribute: "fetch_status")

@@ -85,6 +85,7 @@ class SendEmailMutation
             'received_at' => now(),
             'fetched_at' => now(),
             'fetch_status' => 'fetched',
+            'read_at' => now(), // wysłane nie są „nieprzeczytane"
         ]);
 
         // Zapisujemy załączniki na dysk, żeby były widoczne i pobieralne w „Wysłanych".

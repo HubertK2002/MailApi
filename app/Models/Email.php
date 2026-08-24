@@ -24,6 +24,7 @@ class Email extends Model
         'fetched_at',
         'fetch_status',
         'fetch_error',
+        'read_at',
     ];
 
     protected $casts = [
@@ -32,6 +33,7 @@ class Email extends Model
         'raw_payload' => 'array',
         'received_at' => 'datetime',
         'fetched_at' => 'datetime',
+        'read_at' => 'datetime',
     ];
 
     public function attachments(): HasMany
