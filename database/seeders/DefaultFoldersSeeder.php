@@ -29,12 +29,28 @@ class DefaultFoldersSeeder extends Seeder
             return;
         }
 
+        // Zakładki po odbiorcy (dawne skrzynki adresów z config/inbox.php).
         foreach (config('inbox.mailboxes', []) as $mailbox) {
             Folder::create([
                 'user_id' => $admin->id,
                 'label' => $mailbox['label'],
                 'field' => 'to',
                 'pattern' => $mailbox['address'],
+                'priority' => 0,
+            ]);
+        }
+
+        // Zakładki po nadawcy — portale rekrutacyjne (można edytować/usunąć w UI).
+        $senderFolders = [
+            ['label' => 'Pracuj.pl', 'pattern' => 'noreply@*pracuj.pl'],
+            ['label' => 'JustJoin.it', 'pattern' => 'noreply@*justjoin.it'],
+        ];
+        foreach ($senderFolders as $sf) {
+            Folder::create([
+                'user_id' => $admin->id,
+                'label' => $sf['label'],
+                'field' => 'from',
+                'pattern' => $sf['pattern'],
                 'priority' => 0,
             ]);
         }
