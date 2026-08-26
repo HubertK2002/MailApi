@@ -9,9 +9,9 @@ use Illuminate\Database\Seeder;
 class DefaultFoldersSeeder extends Seeder
 {
     /**
-     * Tworzy domyślne zakładki admina z config/inbox.php (dawne skrzynki adresów)
-     * jako foldery dopasowane po odbiorcy. Uruchamiane raz — pomija, jeśli admin
-     * już ma zakładki.
+     * Synchronizuje domyślne zakładki admina. Idempotentne (updateOrCreate po
+     * nazwie): tworzy brakujące, poprawia wzorce istniejących, NIE dubluje i NIE
+     * rusza innych, własnych zakładek. Można uruchamiać wielokrotnie.
      */
     public function run(): void
     {
@@ -23,38 +23,32 @@ class DefaultFoldersSeeder extends Seeder
             return;
         }
 
-        if (Folder::where('user_id', $admin->id)->exists()) {
-            $this->command->info('Admin ma już zakładki — pomijam.');
-
-            return;
-        }
-
         // Zakładki po odbiorcy (dawne skrzynki adresów z config/inbox.php).
         foreach (config('inbox.mailboxes', []) as $mailbox) {
-            Folder::create([
-                'user_id' => $admin->id,
-                'label' => $mailbox['label'],
-                'field' => 'to',
-                'pattern' => $mailbox['address'],
-                'priority' => 0,
-            ]);
+            Folder::updateOrCreate(
+                ['user_id' => $admin->id, 'label' => $mailbox['label']],
+                ['field' => 'to', 'pattern' => $mailbox['address'], 'priority' => 0],
+            );
         }
 
         // Zakładki po nadawcy — portale rekrutacyjne (można edytować/usunąć w UI).
+        // Wszystkie priorytet 0: reguła po nadawcy i tak bije regułę po odbiorcy
+        // (tie-break), a konkretniejszy wzorzec bije „Inne noreply" (szczegółowość).
         $senderFolders = [
             ['label' => 'Pracuj.pl', 'pattern' => 'noreply@*pracuj.pl'],
-            ['label' => 'JustJoin.it', 'pattern' => 'noreply@*justjoin.it'],
+            ['label' => 'Pracuj rekomendacje', 'pattern' => 'rekomendacje@wysylka.pracuj.pl'],
+            ['label' => 'JustJoin.it', 'pattern' => 'no-reply@*justjoin.it'],
+            ['label' => 'RocketJobs', 'pattern' => 'noreply@rocketjobs.com'],
+            ['label' => 'Śmieci', 'pattern' => 'jobs@hello.justjoin.it'],
+            ['label' => 'Inne noreply', 'pattern' => 'no*reply@*'],
         ];
         foreach ($senderFolders as $sf) {
-            Folder::create([
-                'user_id' => $admin->id,
-                'label' => $sf['label'],
-                'field' => 'from',
-                'pattern' => $sf['pattern'],
-                'priority' => 0,
-            ]);
+            Folder::updateOrCreate(
+                ['user_id' => $admin->id, 'label' => $sf['label']],
+                ['field' => 'from', 'pattern' => $sf['pattern'], 'priority' => 0],
+            );
         }
 
-        $this->command->info('Utworzono domyślne zakładki admina.');
+        $this->command->info('Zakładki domyślne zsynchronizowane.');
     }
 }
