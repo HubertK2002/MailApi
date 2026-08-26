@@ -6,10 +6,10 @@ type Query {
     emails(
         "Pełnotekstowe wyszukiwanie po temacie, nadawcy i treści (Postgres)."
         search: String @scope(name: "search")
-        "Filtr: maile na konkretny adres odbiorcy (zakładka jednego adresu)."
-        recipient: String @scope(name: "recipient")
-        "Filtr: maile NIE na żaden z podanych adresow (zakladka Pozostale)."
-        recipientNotIn: [String!] @scope(name: "recipientNotIn")
+        "Filtr: maile z konkretnej zakładki."
+        folderId: ID @scope(name: "inFolder")
+        "Filtr: maile bez zakładki (Pozostałe)."
+        others: Boolean @scope(name: "noFolder")
         "Filtr kierunku: inbound (odebrane) / outbound (wyslane)."
         direction: String @scope(name: "direction")
         orderBy: _ @orderBy(columns: ["received_at", "id"])
@@ -20,9 +20,14 @@ type Query {
         @field(resolver: "App\\GraphQL\\Resolvers\\EmailQueries@single")
         @guard(with: ["sanctum"])
 
-    "Skonfigurowane skrzynki (zakładki adresów)."
+    "Adresy nadawcze (do wyboru pola Od przy wysyłce)."
     mailboxes: [Mailbox!]!
         @field(resolver: "App\\GraphQL\\Resolvers\\Mailboxes@list")
+        @guard(with: ["sanctum"])
+
+    "Zakładki (foldery) zalogowanego konta — reguły podziału poczty."
+    folders: [Folder!]!
+        @field(resolver: "App\\GraphQL\\Resolvers\\FolderQueries@list")
         @guard(with: ["sanctum"])
 
     "Informacja o instancji (tryb: private/demo). Nie wymaga logowania."
@@ -93,6 +98,18 @@ type Mailbox {
     address: String!
 }
 
+"Zakładka/folder — reguła podziału poczty."
+type Folder {
+    id: ID!
+    label: String!
+    "from (nadawca) | to (odbiorca)"
+    field: String!
+    "Wzorzec z wildcardem *, np. noreply* / *@pracuj.pl / dokładny adres."
+    pattern: String!
+    "Ważność reguły — przy kilku dopasowaniach wygrywa wyższa."
+    priority: Int!
+}
+
 type Mutation {
     "Logowanie hasłem. Zwraca token przy powodzeniu; po zbyt wielu próbach blokuje konto."
     login(email: String!, password: String!): AuthResult!
@@ -112,6 +129,21 @@ type Mutation {
     "Oznacza wiadomość jako przeczytaną."
     markRead(id: ID!): Boolean!
         @field(resolver: "App\\GraphQL\\Resolvers\\EmailMutations@markRead")
+        @guard(with: ["sanctum"])
+
+    "Tworzy nową zakładkę (regułę podziału poczty)."
+    createFolder(label: String!, field: String!, pattern: String!, priority: Int): Folder!
+        @field(resolver: "App\\GraphQL\\Resolvers\\FolderMutations@create")
+        @guard(with: ["sanctum"])
+
+    "Aktualizuje zakładkę."
+    updateFolder(id: ID!, label: String, field: String, pattern: String, priority: Int): Folder
+        @field(resolver: "App\\GraphQL\\Resolvers\\FolderMutations@update")
+        @guard(with: ["sanctum"])
+
+    "Usuwa zakładkę (jej maile wracają do Pozostałych)."
+    deleteFolder(id: ID!): Boolean!
+        @field(resolver: "App\\GraphQL\\Resolvers\\FolderMutations@delete")
         @guard(with: ["sanctum"])
 
     "Wysyła maila przez Resend i zapisuje do Wysłanych."

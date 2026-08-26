@@ -84,6 +84,9 @@ class ResendWebhookController extends Controller
             );
         }
 
+        // Przypisz mail do zakładki (po nadawcy/odbiorcy wg reguł właściciela).
+        app(\App\Services\FolderClassifier::class)->classify($email);
+
         // Zachłannie dociągamy pełną treść i załączniki w tle — od razu po webhooku,
         // żeby mail był kompletny w bazie, zanim ktokolwiek go otworzy.
         if ($email->fetch_status !== 'fetched') {

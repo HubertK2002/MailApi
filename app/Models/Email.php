@@ -11,6 +11,7 @@ class Email extends Model
 {
     protected $fillable = [
         'user_id',
+        'folder_id',
         'direction',
         'resend_email_id',
         'from_address',
@@ -44,6 +45,11 @@ class Email extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function folder(): BelongsTo
+    {
+        return $this->belongsTo(Folder::class);
     }
 
     /**
@@ -112,31 +118,26 @@ class Email extends Model
     }
 
     /**
-     * Maile zaadresowane na konkretny adres odbiorcy (zakładka jednego adresu).
-     * jsonb_exists = funkcyjna forma operatora `?` (unika kolizji z placeholderem PDO).
+     * Maile należące do konkretnej zakładki.
      */
-    public function scopeRecipient(Builder $query, ?string $address): Builder
+    public function scopeInFolder(Builder $query, ?string $folderId): Builder
     {
-        if (blank($address)) {
+        if (blank($folderId)) {
             return $query;
         }
 
-        return $query->whereRaw('jsonb_exists(to_addresses, ?)', [$address]);
+        return $query->where('folder_id', $folderId);
     }
 
     /**
-     * Maile NIE zaadresowane na żaden z podanych adresów (zakładka „Pozostałe").
+     * Maile bez zakładki („Pozostałe").
      */
-    public function scopeRecipientNotIn(Builder $query, ?array $addresses): Builder
+    public function scopeNoFolder(Builder $query, ?bool $flag): Builder
     {
-        $addresses = array_values(array_filter($addresses ?? []));
-
-        if (empty($addresses)) {
+        if (! $flag) {
             return $query;
         }
 
-        $placeholders = implode(',', array_fill(0, count($addresses), '?'));
-
-        return $query->whereRaw("NOT jsonb_exists_any(to_addresses, ARRAY[$placeholders]::text[])", $addresses);
+        return $query->whereNull('folder_id');
     }
 }
