@@ -34,13 +34,15 @@ class DefaultFoldersSeeder extends Seeder
         // Zakładki po nadawcy — portale rekrutacyjne (można edytować/usunąć w UI).
         // Wszystkie priorytet 0: reguła po nadawcy i tak bije regułę po odbiorcy
         // (tie-break), a konkretniejszy wzorzec bije „Inne noreply" (szczegółowość).
+        // Wzorzec *no*reply*@... łapie różne formy: noreply@, no-reply@,
+        // noreply.career@, account-noreply@ itd.
         $senderFolders = [
-            ['label' => 'Pracuj.pl', 'pattern' => 'noreply@*pracuj.pl'],
+            ['label' => 'Pracuj.pl', 'pattern' => '*no*reply*@*pracuj.pl'],
             ['label' => 'Pracuj rekomendacje', 'pattern' => 'rekomendacje@wysylka.pracuj.pl'],
-            ['label' => 'JustJoin.it', 'pattern' => 'no-reply@*justjoin.it'],
-            ['label' => 'RocketJobs', 'pattern' => 'noreply@rocketjobs.com'],
+            ['label' => 'JustJoin.it', 'pattern' => '*no*reply*@*justjoin.it'],
+            ['label' => 'RocketJobs', 'pattern' => '*no*reply*@*rocketjobs.com'],
             ['label' => 'Śmieci', 'pattern' => 'jobs@hello.justjoin.it'],
-            ['label' => 'Inne noreply', 'pattern' => 'no*reply@*'],
+            ['label' => 'Inne noreply', 'pattern' => '*no*reply*@*'],
         ];
         foreach ($senderFolders as $sf) {
             Folder::updateOrCreate(
