@@ -152,6 +152,7 @@ type Mutation {
         to: [String!]!
         subject: String!
         body: String!
+        htmlBody: String
         attachments: [SendAttachment!]
     ): SendResult!
         @field(resolver: "App\\GraphQL\\Resolvers\\SendEmailMutation@send")

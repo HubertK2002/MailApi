@@ -39,6 +39,19 @@ class SendEmailMutation
         // Konta demo: baner w treści + nazwa nadawcy — żeby odbiorca od razu wiedział,
         // że to skrzynka demonstracyjna i nie kojarzył treści z właścicielem domeny.
         $body = $args['body'];
+        $html = $args['htmlBody'] ?? null;
+        // Edytor zapisuje wyłącznie proste znaczniki i linki z dozwolonym protokołem.
+        $unsupported = <<<'REGEX'
+            ~<(?!
+                /?(?:b|strong|i|em|u|s|strike|div|p|ul|ol|li|br|h[1-6]|blockquote|pre|code|sub|sup|hr)>
+                | /a>
+                | a[ ]href="(?:https?://|mailto:|tel:)[^"<>\s]+">
+            )~x
+            REGEX;
+        if ($html !== null && preg_match($unsupported, $html) !== 0) {
+            return $this->result('error', 'Nieobsługiwane formatowanie wiadomości.');
+        }
+
         $fromField = $from;
         if ($isDemo) {
             $notice = str_replace(
@@ -47,6 +60,9 @@ class SendEmailMutation
                 config('inbox.demo.send_notice'),
             );
             $body = $notice."\n\n———\n\n".$body;
+            if ($html !== null) {
+                $html = nl2br(e($notice)).'<hr>'.$html;
+            }
             $fromField = config('inbox.demo.sender_name').' <'.$from.'>';
         }
 
@@ -62,6 +78,9 @@ class SendEmailMutation
             'subject' => $args['subject'],
             'text' => $body,
         ];
+        if ($html !== null) {
+            $payload['html'] = $html;
+        }
         if (! empty($resendAttachments)) {
             $payload['attachments'] = $resendAttachments;
         }
@@ -82,6 +101,7 @@ class SendEmailMutation
             'to_addresses' => $to,
             'subject' => $args['subject'],
             'text_body' => $body,
+            'html_body' => $html,
             'received_at' => now(),
             'fetched_at' => now(),
             'fetch_status' => 'fetched',
