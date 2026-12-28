@@ -52,6 +52,10 @@ class SendEmailMutation
             return $this->result('error', 'Nieobsługiwane formatowanie wiadomości.');
         }
 
+        if ($html !== null) {
+            $html = $this->styleMessage($html);
+        }
+
         $fromField = $from;
         if ($isDemo) {
             $notice = str_replace(
@@ -187,6 +191,22 @@ class SendEmailMutation
         }
 
         return in_array($requested, $allowed, true) ? $requested : null;
+    }
+
+    // Klienci pocztowi często zerują marginesy. Po walidacji dodajemy
+    // wyłącznie nasze style, bez dopuszczania CSS ze schowka.
+    private function styleMessage(string $html): string
+    {
+        $tags = [
+            '<p>' => '<p style="margin:0 0 1em 0">',
+            '<ul>' => '<ul style="margin-top:0;margin-bottom:1em">',
+            '<ol>' => '<ol style="margin-top:0;margin-bottom:1em">',
+        ];
+        foreach ([1 => 1.75, 2 => 1.5, 3 => 1.25, 4 => 1.1, 5 => 1, 6 => 1] as $level => $size) {
+            $tags["<h{$level}>"] = '<h'.$level.' style="margin:1em 0 0.6em;font-size:'.$size.'em;font-weight:bold">';
+        }
+
+        return strtr($html, $tags);
     }
 
     private function result(string $status, string $message): array
